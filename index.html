@@ -418,6 +418,38 @@ body.uv .face{box-shadow:0 0 0 1px rgba(140,110,255,.28),
     rgba(150,90,255,.5),rgba(90,40,220,.16) 45%,transparent 70%)}
 body.uv .uvbeam{opacity:1}
 
+/* ============================================================
+   Volumen-Modus — echte Geometrie statt flacher Ebene.
+   Münzen werden zum Zylinder, Scheine zu einem gebogenen
+   Segmentband mit Materialstärke.
+   ============================================================ */
+.solid{position:absolute;inset:0;transform-style:preserve-3d;display:none}
+[data-mode="3d"] .solid{display:block}
+[data-mode="3d"] .face,[data-mode="3d"] .mirror{display:none}
+
+.solid .seg{position:absolute;transform-style:preserve-3d}
+.solid .sf{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;
+  transform-style:preserve-3d}
+.solid .art3{position:absolute;inset:0}
+.solid .sf svg{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
+.solid .lay{border-radius:0}
+
+/* Mantelfläche */
+.rim{position:absolute;left:50%;top:50%;transform-style:preserve-3d}
+.rim b{position:absolute;display:block;left:0;top:0;
+  background:linear-gradient(90deg,
+    var(--m-lo),var(--m-mid) 22%,var(--m-hi) 42%,var(--m-mid) 60%,var(--m-lo));
+  box-shadow:inset 0 0 3px rgba(0,0,0,.5)}
+/* feine Riffelung auf dem Mantel */
+.rim b::after{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,
+    rgba(0,0,0,.42) 0 1px,transparent 1px 3px)}
+
+/* Kanten des Scheins */
+.edgeStrip{position:absolute;background:linear-gradient(90deg,
+  rgba(255,255,255,.5),rgba(150,150,160,.7) 45%,rgba(90,90,100,.85));
+  backface-visibility:hidden}
+
 /* ---------- Spiegelung ---------- */
 .mirror{position:absolute;left:0;right:0;top:100%;height:100%;transform:scaleY(-1);
   transform-origin:top;opacity:.15;filter:blur(3px);pointer-events:none;overflow:hidden;
@@ -568,6 +600,7 @@ footer a{color:#8d97ad}
       <div class="lay l-edge"></div>
     </div>
 
+    <div class="solid" id="solid"></div>
     <div class="burst" id="burst" aria-hidden="true"></div>
     <div class="mirror" id="mirror" aria-hidden="true"></div>
   </div>
@@ -593,12 +626,17 @@ footer a{color:#8d97ad}
     <label for="r-tilt">Neigung <span id="v-tilt">20°</span></label>
     <input id="r-tilt" type="range" min="0" max="40" value="20">
   </div>
+  <div class="ctl" id="row-bend" hidden>
+    <label for="r-bend">Biegung <span id="v-bend">0°</span></label>
+    <input id="r-bend" type="range" min="0" max="70" value="0">
+  </div>
   <div class="ctl">
     <label>Ansicht</label>
     <div class="btns">
       <button class="b" id="b-flip">Umdrehen</button>
       <button class="b" id="b-auto" aria-pressed="false">Auto</button>
       <button class="b" id="b-uv" aria-pressed="false">UV-Licht</button>
+      <button class="b" id="b-3d" aria-pressed="false">Volumen</button>
     </div>
   </div>
 </section>
@@ -654,6 +692,8 @@ footer a{color:#8d97ad}
   /* ---------- Zustand ---------- */
   let kind = 'note', idx = 0;
   let maxTilt = 20, flipped = false, auto = false, lastMove = -1e9;
+  // muss vor der Animationsschleife stehen, die es jeden Frame liest
+  let mode3d = false;
   const list = () => (kind === 'note' ? NOTES : COINS);
 
   const artFront = document.getElementById('artFront');
@@ -680,6 +720,9 @@ footer a{color:#8d97ad}
     wrap.dataset.fx   = o.fx;
     root.style.setProperty('--accent',  o.a);
     root.style.setProperty('--accent2', o.b);
+    if (mode3d) buildSolid();
+    const rb = document.getElementById('row-bend');
+    if (rb) rb.hidden = !(mode3d && kind === 'note');
   }
 
   function buildRail() {
@@ -731,10 +774,25 @@ footer a{color:#8d97ad}
     stage.setPointerCapture(e.pointerId); setPointer(e.clientX, e.clientY, 1);
   });
 
+  /* Im Volumen-Modus wird gezogen statt gekippt — mit Nachlauf. */
+  const SP = { y:0, x:-8, vy:0, vx:0, drag:false, px:0, py:0 };
+  stage.addEventListener('pointermove', e => {
+    if (!SP.drag) return;
+    const dx = e.clientX - SP.px, dy = e.clientY - SP.py;
+    SP.y += dx * 0.42;  SP.x -= dy * 0.42;
+    SP.vy = dx * 0.42;  SP.vx = -dy * 0.42;
+    SP.px = e.clientX;  SP.py = e.clientY;
+  });
+
   let downAt = null;
-  wrap.addEventListener('pointerdown', e => downAt = { x:e.clientX, y:e.clientY, t:performance.now() });
-  wrap.addEventListener('pointerup', e => {
-    if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6
+  wrap.addEventListener('pointerdown', e => {
+    downAt = { x:e.clientX, y:e.clientY, t:performance.now() };
+    if (mode3d) { SP.drag = true; SP.px = e.clientX; SP.py = e.clientY; SP.vy = SP.vx = 0; }
+  });
+  addEventListener('pointerup', e => {
+    SP.drag = false;
+    if (downAt && !mode3d
+        && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6
         && performance.now() - downAt.t < 500) flip();
     downAt = null;
   });
@@ -755,6 +813,7 @@ footer a{color:#8d97ad}
     else if (e.key === 'ArrowLeft')  select(idx - 1);
     else if (e.key.toLowerCase() === 'm') setKind(kind === 'note' ? 'coin' : 'note');
     else if (e.key.toLowerCase() === 'u') toggleUv();
+    else if (e.key === '3') toggle3d();
   });
 
   /* ---------- Regler ---------- */
@@ -796,13 +855,212 @@ footer a{color:#8d97ad}
     }
     S.cx += (S.tx - S.cx) * D;  S.cy += (S.ty - S.cy) * D;  S.cl += (S.tl - S.cl) * D;
     S.cmx += (S.mx - S.cmx) * D; S.cmy += (S.my - S.cmy) * D;
-    root.style.setProperty('--ry', ( S.cx * maxTilt).toFixed(2) + 'deg');
-    root.style.setProperty('--rx', (-S.cy * maxTilt * 0.78).toFixed(2) + 'deg');
+
+    if (mode3d) {
+      if (!SP.drag) {
+        if (auto) SP.vy += (0.75 - SP.vy) * 0.04;   // von allein weiterdrehen
+        SP.y += SP.vy; SP.x += SP.vx;
+        SP.vy *= auto ? 0.99 : 0.94;                // Nachlauf ausklingen lassen
+        SP.vx *= 0.94;
+      }
+      SP.x = Math.max(-88, Math.min(88, SP.x));
+      root.style.setProperty('--ry', SP.y.toFixed(2) + 'deg');
+      root.style.setProperty('--rx', SP.x.toFixed(2) + 'deg');
+    } else {
+      root.style.setProperty('--ry', ( S.cx * maxTilt).toFixed(2) + 'deg');
+      root.style.setProperty('--rx', (-S.cy * maxTilt * 0.78).toFixed(2) + 'deg');
+    }
     root.style.setProperty('--mx', S.cmx.toFixed(2));
     root.style.setProperty('--my', S.cmy.toFixed(2));
     root.style.setProperty('--lift', S.cl.toFixed(3));
     requestAnimationFrame(frame);
   })(performance.now());
+
+  /* ============================================================
+     Volumen-Modus
+     Münze: Deckel, Boden und eine aus Segmenten zusammengesetzte
+     Mantelfläche. Schein: senkrechte Streifen, die zu einer Welle
+     gebogen werden, jeder mit Vorder- und Rückseite plus Kante.
+     ============================================================ */
+  const solid = document.getElementById('solid');
+
+  /* Welche Folienebenen der aktive Modus wirklich braucht — nur die
+     werden in die Geometrie eingehängt, sonst wird das Kompositing zäh. */
+  const MODE_LAYERS = {
+    prisma:  ['l-foil', 'l-grating', 'l-spark'],
+    chrom:   ['l-chrome', 'l-spark'],
+    nord:    ['l-aurora', 'l-spark'],
+    kristall:['l-facet', 'l-spark'],
+    plasma:  ['l-plasma', 'l-spark'],
+    aurum:   ['l-gold', 'l-spark'],
+    oel:     ['l-oil', 'l-spark'],
+    onyx:    ['l-onyx', 'l-spark'],
+    moire:   ['l-moire', 'l-spark'],
+  };
+  const layerHtml = fx =>
+    '<div class="lay l-sheen"></div>'
+    + (MODE_LAYERS[fx] || []).map(c => `<div class="lay ${c}"></div>`).join('')
+    + '<div class="lay l-spec"></div><div class="lay l-glare"></div>';
+
+  const SEGS = 9;      // Streifen im Schein
+  const RIMS = 56;     // Segmente der Münzmantelfläche
+
+  function buildSolid() {
+    const o = list()[idx];
+    solid.innerHTML = '';
+    const fxl = layerHtml(o.fx);
+
+    if (kind === 'coin') {
+      const M = o.metal;
+      solid.style.setProperty('--m-hi',  M.hi);
+      solid.style.setProperty('--m-mid', M.mid);
+      solid.style.setProperty('--m-lo',  M.lo);
+
+      const front = document.createElement('div');
+      front.className = 'sf';
+      front.style.cssText = 'inset:0;border-radius:50%;transform:translateZ(var(--t))';
+      front.innerHTML = `<div class="art3">${buildCoin(o)}</div>${fxl}`;
+
+      const back = document.createElement('div');
+      back.className = 'sf';
+      back.style.cssText =
+        'inset:0;border-radius:50%;transform:rotateY(180deg) translateZ(var(--t))';
+      back.innerHTML = `<div class="art3">${buildCoinBack(o)}</div>${fxl}`;
+
+      const rim = document.createElement('div');
+      rim.className = 'rim';
+      let s = '';
+      for (let i = 0; i < RIMS; i++) {
+        const a = (360 / RIMS) * i;
+        // rotateZ dreht in der Münzebene, translateY schiebt an den Rand,
+        // rotateX(90°) stellt das Segment senkrecht zur Fläche.
+        s += `<b style="width:var(--chord);height:calc(var(--t)*2);`
+           + `margin-left:calc(var(--chord)/-2);margin-top:calc(var(--t)*-1);`
+           + `transform:rotateZ(${a}deg) translateY(calc(var(--r)*-1)) rotateX(90deg)"></b>`;
+      }
+      rim.innerHTML = s;
+
+      solid.append(rim, front, back);
+      sizeSolid();
+    } else {
+      // Schein: senkrechte Streifen, Kunstwerk läuft durchgehend darüber
+      const svgF = buildNote(o), svgB = buildNoteBack(o);
+      for (let i = 0; i < SEGS; i++) {
+        const seg = document.createElement('div');
+        seg.className = 'seg';
+        seg.dataset.i = i;
+
+        const f = document.createElement('div');
+        f.className = 'sf';
+        f.style.transform = 'translateZ(var(--t))';
+        f.innerHTML = `<div class="art3">${svgF}</div>${fxl}`;
+
+        const b = document.createElement('div');
+        b.className = 'sf';
+        b.style.transform = 'rotateY(180deg) translateZ(var(--t))';
+        b.innerHTML = `<div class="art3">${svgB}</div>${fxl}`;
+
+        // obere und untere Schnittkante
+        const eT = document.createElement('div');
+        eT.className = 'edgeStrip';
+        const eB = document.createElement('div');
+        eB.className = 'edgeStrip';
+
+        seg.append(b, f, eT, eB);
+        solid.appendChild(seg);
+      }
+      sizeSolid();
+    }
+  }
+
+  /* Maße hängen an der Pixelgröße des Rahmens, also nach jedem
+     Layoutwechsel neu rechnen. */
+  function sizeSolid() {
+    if (!solid.children.length) return;
+    const r = wrap.getBoundingClientRect();
+    if (!r.width) return;
+
+    if (kind === 'coin') {
+      const R = r.width / 2, T = Math.max(3, r.width * 0.035);
+      const chord = (2 * Math.PI * R) / RIMS + 1.2;
+      solid.style.setProperty('--r', R + 'px');
+      solid.style.setProperty('--t', T / 2 + 'px');
+      solid.style.setProperty('--chord', chord + 'px');
+    } else {
+      const T = Math.max(1.2, r.width * 0.004);
+      const segW = r.width / SEGS;
+      const ov = segW + 1;                    // 1 px Überlappung gegen Fugen
+      solid.style.setProperty('--t', T / 2 + 'px');
+      solid.dataset.w = r.width; solid.dataset.h = r.height; solid.dataset.seg = segW;
+      [...solid.children].forEach((seg, i) => {
+        seg.style.cssText =
+          `left:50%;top:0;width:${ov}px;height:${r.height}px;margin-left:${-ov / 2}px;`;
+        // Kunstwerk in jedem Streifen um seinen Versatz zurückschieben,
+        // damit die Grafik durchgehend über alle Streifen läuft
+        seg.querySelectorAll('.art3 svg').forEach(sv => {
+          sv.style.width = r.width + 'px';
+          sv.style.height = r.height + 'px';
+        });
+        const [bF, fF] = seg.querySelectorAll('.sf');
+        bF.querySelector('.art3 svg').style.left = `${-(SEGS - 1 - i) * segW}px`;
+        fF.querySelector('.art3 svg').style.left = `${-i * segW}px`;
+        const [eT, eB] = seg.querySelectorAll('.edgeStrip');
+        eT.style.cssText = `left:0;top:0;width:${ov}px;height:${T}px;`
+          + `transform:translateY(${-T / 2}px) rotateX(90deg)`;
+        eB.style.cssText = `left:0;top:${r.height}px;width:${ov}px;height:${T}px;`
+          + `transform:translateY(${-T / 2}px) rotateX(90deg)`;
+      });
+    }
+    bendSolid();
+  }
+
+  /* Biegung: die Streifen sitzen als Sehnen auf einem Zylinderbogen.
+     Jeder bekommt Position und Winkel aus der Bogengeometrie, dadurch
+     bleiben die Kanten bündig statt aufzuklaffen. */
+  let bend = 0;
+  function bendSolid() {
+    if (kind !== 'note' || !solid.children.length) return;
+    const W = +solid.dataset.w || 0, segW = +solid.dataset.seg || 0;
+    if (!W) return;
+    const A = bend * Math.PI / 180;              // Gesamtwinkel des Bogens
+    const R = A > 0.01 ? W / A : 0;              // Radius aus Bogenlänge
+
+    [...solid.children].forEach((seg, i) => {
+      const f = (i + 0.5) / SEGS;                // Mitte des Streifens, 0…1
+      let x, z, th;
+      if (R) {
+        th = f * A - A / 2;                      // Winkel dieser Sehne
+        x  = R * Math.sin(th);
+        z  = R * Math.cos(th) - R;               // Bogenmitte bleibt auf z = 0
+      } else {
+        th = 0; x = f * W - W / 2; z = 0;
+      }
+      seg.style.transform =
+        `translateX(${x.toFixed(2)}px) translateZ(${z.toFixed(2)}px) `
+        + `rotateY(${(th * 180 / Math.PI).toFixed(2)}deg)`;
+      // was sich vom Licht wegdreht, wird dunkler
+      const sh = 0.55 + 0.45 * Math.cos(th);
+      seg.style.filter = `brightness(${sh.toFixed(3)})`;
+    });
+  }
+
+  const b3d = document.getElementById('b-3d');
+  function toggle3d() {
+    mode3d = !mode3d;
+    wrap.dataset.mode = mode3d ? '3d' : 'flat';
+    b3d.setAttribute('aria-pressed', String(mode3d));
+    document.getElementById('row-bend').hidden = !(mode3d && kind === 'note');
+    if (mode3d) buildSolid(); else solid.innerHTML = '';
+  }
+  b3d.addEventListener('click', toggle3d);
+  addEventListener('resize', () => { if (mode3d) sizeSolid(); }, { passive: true });
+  /* Der Rahmen wechselt seine Breite mit einem Übergang. Beim Umbau steht
+     also noch das alte Maß — nach dem Übergang einmal nachmessen. */
+  wrap.addEventListener('transitionend', e => {
+    if (mode3d && (e.propertyName === 'width' || e.propertyName === 'aspect-ratio')) sizeSolid();
+  });
+  // erst hier binden — vorher gäbe es bend und solid noch nicht
+  bind('r-bend', 'v-bend', v => v + '°', v => { bend = v; bendSolid(); });
 
   /* ============================================================
      Partikelfeld — Glimmer, die im Raum um das Stück schweben.

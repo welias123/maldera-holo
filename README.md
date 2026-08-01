@@ -31,6 +31,20 @@ parallaxen und aufblitzen, wenn das Licht an ihnen vorbeistreicht; ein anamorphe
 Lens-Flare am Glanzpunkt; ein Prisma-Burst beim Umdrehen; und ein **UV-Modus**, der
 fluoreszierende Sicherheitsfasern und eine verborgene Leuchtprägung aufdeckt.
 
+**Volumen-Modus.** Auf Knopfdruck bekommen die Stücke echte Geometrie statt einer
+flachen Ebene:
+
+- Die **Münze** wird zum Zylinder — zwei Deckflächen plus eine Mantelfläche aus
+  56 Segmenten, die per `rotateZ · translateY · rotateX(90°)` auf den Umfang gesetzt
+  werden. Der Mantel trägt Metallverlauf und Riffelung.
+- Der **Schein** zerfällt in neun senkrechte Streifen, die als Sehnen auf einem
+  Zylinderbogen sitzen. Position und Winkel kommen aus der Bogengeometrie
+  (`R = Breite / Winkel`), damit die Kanten bündig bleiben statt aufzuklaffen.
+  Die Grafik läuft durchgehend darüber, jeder Streifen hat Vorder-, Rückseite und
+  Schnittkanten, und was sich vom Licht wegdreht wird dunkler.
+
+Ziehen dreht frei in beide Achsen, beim Loslassen läuft die Drehung mit Schwung aus.
+
 ## Bedienung
 
 | Eingabe | Wirkung |
@@ -40,8 +54,11 @@ fluoreszierende Sicherheitsfasern und eine verborgene Leuchtprägung aufdeckt.
 | `←` `→` | Stück wechseln |
 | `M` | zwischen Scheinen und Münzen umschalten |
 | `U` | UV-Licht |
+| `3` | Volumen-Modus |
+| Ziehen (im Volumen-Modus) | frei drehen, läuft mit Schwung aus |
 
-Regler für Folienstärke, Glitzer, Lichtwinkel und Neigung.
+Regler für Folienstärke, Glitzer, Lichtwinkel, Neigung und — im Volumen-Modus —
+Biegung des Scheins.
 
 ## Lokal starten
 
