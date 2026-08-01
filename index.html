@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Maldera · Holo-Kabinett</title>
+<meta name="description" content="Interaktives Kabinett fiktiver Maldera-Scheine und -Münzen. Vollständig als Vektor gezeichnet, neun verschiedene Folienarten, kippbar per Maus.">
+<meta name="color-scheme" content="dark">
+<style>
+/* ============================================================
+   NATIONALBANK VON MALDERA — Holo-Kabinett
+   Scheine und Münzen sind reine Vektorgrafik (art.js), die
+   Folien liegen als geblendete CSS-Ebenen darüber.
+   Bewusst nur Dunkelmodus: Holografie braucht dunklen Grund.
+   ============================================================ */
+
+*,*::before,*::after{box-sizing:border-box}
+
+:root{
+  color-scheme:dark;
+
+  /* vom Zeiger gesetzt */
+  --mx:50; --my:50; --rx:0deg; --ry:0deg; --flip:0deg; --lift:0;
+  /* Regler */
+  --holo:1; --spark:1; --tilt:20; --light:100;
+  /* pro Objekt */
+  --accent:#ff4fd8; --accent2:#4aa8ff;
+
+  --w:min(84vw,1000px);
+  --ratio:2;
+
+  --ink:#e8ebf3;
+  --dim:#8b93a8;
+  --hair:rgba(190,205,230,.13);
+  --glass:rgba(160,180,215,.045);
+  --ground:#06070b;
+
+  --f-disp:Bahnschrift,"DIN Alternate","Oswald","Arial Narrow",system-ui,sans-serif;
+  --f-ui:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --f-mono:"Cascadia Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);
+  font:400 15px/1.55 var(--f-ui);overflow-x:hidden;-webkit-font-smoothing:antialiased;
+  display:flex;flex-direction:column;min-height:100%}
+
+/* ---------- Raum ---------- */
+.sky{position:fixed;inset:-25%;z-index:0;pointer-events:none;overflow:hidden;
+  filter:blur(100px) saturate(1.3);opacity:.5;
+  transform:translate3d(calc(var(--mx)*.16px - 8px),calc(var(--my)*.16px - 8px),0)}
+.sky i{position:absolute;display:block;border-radius:50%;mix-blend-mode:screen}
+.sky i:nth-child(1){width:48vw;height:48vw;left:4%;top:5%;
+  background:radial-gradient(circle,var(--accent),transparent 62%);animation:drift 21s ease-in-out infinite}
+.sky i:nth-child(2){width:54vw;height:54vw;right:0;top:0;
+  background:radial-gradient(circle,var(--accent2),transparent 62%);animation:drift 27s ease-in-out infinite reverse}
+.sky i:nth-child(3){width:38vw;height:38vw;left:32%;bottom:2%;
+  background:radial-gradient(circle,var(--accent),transparent 64%);animation:drift 33s ease-in-out infinite}
+@keyframes drift{0%,100%{transform:translate(0,0) scale(1)}
+  33%{transform:translate(6vw,-4vh) scale(1.15)}66%{transform:translate(-5vw,4vh) scale(.9)}}
+.vig{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse 76% 60% at 50% 44%,transparent 26%,rgba(4,5,9,.74) 74%,#030407 100%)}
+
+/* ---------- Kopf ---------- */
+header,.rail,.hud,footer,.tabs{flex:none;position:relative;z-index:3}
+header{text-align:center;padding:clamp(18px,3.6vh,42px) 20px 0}
+.crest{font:600 10px/1 var(--f-ui);letter-spacing:.46em;text-transform:uppercase;
+  color:var(--dim);padding-left:.46em}
+h1{margin:11px 0 0;font-family:var(--f-disp);font-size:clamp(28px,5vw,54px);font-weight:600;
+  letter-spacing:.09em;text-transform:uppercase;line-height:1;
+  background:linear-gradient(180deg,#fff 6%,#c3cddf 34%,#79839a 50%,#e9eefa 66%,#8b95aa 92%);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.tag{margin:10px 0 0;color:var(--dim);font-size:12.5px}
+.tag kbd{font:inherit;font-size:11px;padding:2px 6px;border-radius:5px;
+  border:1px solid var(--hair);background:var(--glass);color:var(--ink)}
+
+/* ---------- Umschalter ---------- */
+.tabs{display:flex;gap:6px;justify-content:center;margin:18px auto 0;padding:5px;
+  width:max-content;border:1px solid var(--hair);border-radius:12px;background:var(--glass)}
+.tabs button{font:inherit;font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;
+  padding:9px 20px;border-radius:8px;border:0;cursor:pointer;background:transparent;
+  color:var(--dim);transition:background .2s,color .2s}
+.tabs button[aria-selected="true"]{color:var(--ink);
+  background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.04));
+  box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- Bühne ---------- */
+.stage{flex:1 1 auto;min-height:0;position:relative;z-index:3;display:flex;
+  align-items:center;justify-content:center;padding:clamp(14px,3vh,38px) 16px;
+  perspective:1600px;perspective-origin:50% 46%;touch-action:none}
+.wrap{position:relative;width:var(--w);aspect-ratio:var(--ratio);transform-style:preserve-3d;
+  transform:rotateX(var(--rx)) rotateY(calc(var(--ry) + var(--flip)))
+            translateZ(calc(var(--lift)*28px)) scale(calc(1 + var(--lift)*.02));
+  will-change:transform;cursor:grab;
+  transition:width .45s cubic-bezier(.4,0,.2,1),aspect-ratio .45s cubic-bezier(.4,0,.2,1)}
+.wrap:active{cursor:grabbing}
+.wrap::before{content:'';position:absolute;left:6%;right:6%;bottom:-7%;height:22%;
+  background:radial-gradient(ellipse at 50% 50%,rgba(0,0,0,.82),transparent 70%);
+  filter:blur(26px);transform:translateX(calc(var(--ry)*-1.1)) translateZ(-60px);
+  opacity:calc(.55 + var(--lift)*.3);z-index:-1}
+.wrap::after{content:'';position:absolute;left:0;right:0;bottom:-16%;height:44%;
+  background:radial-gradient(ellipse at calc(var(--mx)*1%) 0%,var(--accent),transparent 66%);
+  filter:blur(48px);opacity:calc(var(--holo)*(.24 + var(--lift)*.42));
+  transform:translateZ(-80px);pointer-events:none;z-index:-1}
+
+/* ---------- Objekt ---------- */
+.face{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;
+  transform-style:preserve-3d;isolation:isolate;border-radius:1.75%/3.5%;
+  box-shadow:0 1px 0 rgba(255,255,255,.42) inset,0 0 0 1px rgba(255,255,255,.11),
+             0 26px 60px -18px rgba(0,0,0,.92)}
+.face.back{transform:rotateY(180deg)}
+[data-kind="coin"] .face{border-radius:50%;
+  box-shadow:0 0 0 1px rgba(255,255,255,.16),0 26px 60px -18px rgba(0,0,0,.92)}
+.art{position:absolute;inset:0;width:100%;height:100%;display:block}
+.art svg{width:100%;height:100%;display:block}
+
+.lay{position:absolute;inset:0;pointer-events:none;transition:opacity .45s ease;
+  border-radius:inherit}
+
+/* ===== Folien ===== */
+
+/* Grundschimmer — liegt auf allem, overlay lässt die Druckfarbe dunkel */
+.l-sheen{background:linear-gradient(calc(var(--light)*1deg),
+  transparent 14%,var(--accent) 34%,transparent 50%,var(--accent2) 66%,transparent 86%);
+  background-size:230% 230%;
+  background-position:calc(var(--mx)*1%) calc(var(--my)*1%);
+  mix-blend-mode:overlay;opacity:calc(.34*var(--holo))}
+
+/* 1 Prisma */
+.l-foil{background:linear-gradient(calc(var(--light)*1deg + 12deg),transparent 8%,
+  hsl(318 92% 52%) 19%,hsl(268 90% 54%) 27%,hsl(202 95% 50%) 35%,hsl(158 88% 46%) 43%,
+  hsl(52 95% 52%) 52%,hsl(18 92% 54%) 60%,hsl(330 90% 52%) 69%,transparent 84%);
+  background-size:250% 250%;background-position:calc(var(--mx)*1%) calc(var(--my)*1%);
+  mix-blend-mode:hard-light;opacity:0;filter:saturate(1.3)}
+.l-foil::after{content:'';position:absolute;inset:-25%;
+  background:conic-gradient(from calc(var(--mx)*3.6deg) at calc(var(--mx)*1%) calc(var(--my)*1%),
+    #d92aa8,#d1a92e 18%,#31c98d 36%,#2d8fcc 55%,#8340cc 74%,#d92aa8);
+  mix-blend-mode:overlay;opacity:.38;filter:blur(20px)}
+
+/* 2 Beugungsgitter */
+.l-grating{background:repeating-linear-gradient(calc(var(--light)*1deg - 20deg),
+  rgba(255,0,170,.5) 0px,rgba(255,215,0,.5) 1.6px,rgba(0,255,190,.5) 3.2px,
+  rgba(0,140,255,.5) 4.8px,rgba(180,40,255,.5) 6.4px,rgba(255,0,170,.5) 8px);
+  background-size:200% 200%;background-position:calc(var(--mx)*-1.6%) calc(var(--my)*-1.6%);
+  mix-blend-mode:overlay;opacity:0;filter:blur(.9px) contrast(1.2)}
+
+/* 3 Glitzer */
+.l-spark{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.62' numOctaves='3' seed='13'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='gamma' exponent='12' amplitude='5'/%3E%3CfeFuncG type='gamma' exponent='12' amplitude='5'/%3E%3CfeFuncB type='gamma' exponent='12' amplitude='5'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  background-size:26%;background-position:calc(var(--mx)*-.9%) calc(var(--my)*-.9%);
+  mix-blend-mode:color-dodge;opacity:0;filter:brightness(1.45) contrast(1.5)}
+
+/* 4 Chrom */
+.l-chrome{background:linear-gradient(calc(var(--light)*1deg - 4deg),
+  #2b3038 0%,#828e9f 12%,#dfe6f0 19%,#98a4b6 26%,#343b45 34%,#727b8b 42%,#c2cbd9 50%,
+  #454d5a 58%,#2f353e 66%,#a6b1c2 76%,#e4ebf5 84%,#525a68 94%,#30363f 100%);
+  background-size:220% 220%;background-position:calc(var(--mx)*1.4%) calc(var(--my)*1.4%);
+  mix-blend-mode:overlay;opacity:0;filter:contrast(1.15)}
+
+/* 5 Nordlicht */
+.l-aurora{background:
+  radial-gradient(120% 60% at calc(var(--mx)*1%) 112%,rgba(60,255,190,.85),transparent 56%),
+  radial-gradient(90% 70% at calc(100% - var(--mx)*1%) -12%,rgba(90,120,255,.7),transparent 58%),
+  repeating-linear-gradient(calc(var(--light)*1deg - 12deg),
+    rgba(70,255,200,.36) 0px,transparent 12px,rgba(120,90,255,.3) 22px,transparent 38px);
+  background-size:auto,auto,180% 180%;
+  background-position:0 0,0 0,calc(var(--mx)*-1.2%) 0;
+  mix-blend-mode:hard-light;opacity:0;filter:blur(3px) saturate(1.5)}
+
+/* 6 Kristall */
+.l-facet{background:
+  conic-gradient(from calc(var(--mx)*4deg) at 30% 35%,
+    rgba(255,255,255,.85) 0 8deg,transparent 8deg 34deg,rgba(150,220,255,.7) 34deg 42deg,
+    transparent 42deg 78deg,rgba(255,255,255,.6) 78deg 84deg,transparent 84deg 130deg,
+    rgba(190,160,255,.65) 130deg 138deg,transparent 138deg 190deg,
+    rgba(255,255,255,.7) 190deg 196deg,transparent 196deg 250deg,
+    rgba(140,255,240,.6) 250deg 258deg,transparent 258deg 330deg,
+    rgba(255,255,255,.5) 330deg 336deg,transparent 336deg 360deg),
+  conic-gradient(from calc(var(--my)*-3deg) at 72% 68%,
+    rgba(255,255,255,.6) 0 6deg,transparent 6deg 52deg,rgba(180,200,255,.55) 52deg 60deg,
+    transparent 60deg 118deg,rgba(255,220,255,.5) 118deg 126deg,transparent 126deg 210deg,
+    rgba(255,255,255,.55) 210deg 216deg,transparent 216deg 300deg,
+    rgba(160,255,255,.5) 300deg 308deg,transparent 308deg 360deg);
+  mix-blend-mode:color-dodge;opacity:0;filter:blur(.6px) saturate(1.4)}
+
+/* 7 Plasma */
+.l-plasma{background:
+  conic-gradient(from calc(var(--mx)*9deg) at calc(var(--mx)*1%) calc(var(--my)*1%),
+    #ff1f9c,#7b2dff 18%,#1fd5ff 34%,#7b2dff 52%,#ff1f9c 68%,#ffcf2d 84%,#ff1f9c),
+  repeating-linear-gradient(0deg,rgba(0,0,0,.55) 0px,transparent 1px,transparent 3px,rgba(0,0,0,.55) 4px);
+  background-blend-mode:multiply;
+  mix-blend-mode:hard-light;opacity:0;filter:blur(1.4px) saturate(1.7) contrast(1.15);
+  animation:pulse 4.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{filter:blur(1.4px) saturate(1.7) contrast(1.15)}
+  50%{filter:blur(3px) saturate(2.2) contrast(1.3)}}
+
+/* 8 Aurum */
+.l-gold{background:
+  repeating-radial-gradient(circle at calc(var(--mx)*1%) calc(var(--my)*1%),
+    rgba(255,214,120,.4) 0px,rgba(120,72,10,.35) 3px,rgba(255,236,170,.4) 6px,rgba(90,54,6,.35) 9px),
+  linear-gradient(calc(var(--light)*1deg),
+    #6b4708 0%,#e8bb59 14%,#fff3c4 22%,#c69432 32%,#5d3d06 44%,
+    #d9ad4c 58%,#fffbe4 68%,#a87f22 80%,#4d3205 100%);
+  background-size:auto,240% 240%;
+  background-position:0 0,calc(var(--mx)*1.3%) calc(var(--my)*1.3%);
+  mix-blend-mode:hard-light;opacity:0;filter:saturate(1.35) contrast(1.1)}
+
+/* 9 Ölfilm — weiche, ineinanderlaufende Interferenzfarben */
+.l-oil{background:
+  radial-gradient(140% 90% at calc(var(--mx)*1%) calc(var(--my)*1%),
+    rgba(255,120,40,.85),rgba(180,60,220,.75) 22%,rgba(40,180,255,.75) 42%,
+    rgba(60,255,180,.7) 60%,rgba(255,220,60,.7) 78%,rgba(255,90,160,.75) 100%);
+  background-size:170% 170%;background-position:calc(var(--mx)*.8%) calc(var(--my)*.8%);
+  mix-blend-mode:hard-light;opacity:0;filter:blur(9px) saturate(1.8) contrast(1.15)}
+
+/* 10 Onyx — dunkle Folie, Farbe nur an den Kanten */
+.l-onyx{background:
+  linear-gradient(calc(var(--light)*1deg),
+    rgba(6,8,14,.92) 0%,rgba(60,20,90,.7) 22%,rgba(6,8,14,.92) 34%,
+    rgba(10,60,90,.7) 52%,rgba(6,8,14,.94) 66%,rgba(90,20,60,.7) 84%,rgba(6,8,14,.92) 100%);
+  background-size:230% 230%;background-position:calc(var(--mx)*1.5%) calc(var(--my)*1.5%);
+  mix-blend-mode:hard-light;opacity:0;filter:saturate(1.9) contrast(1.3)}
+
+/* 11 Moiré — zwei Raster leicht gegeneinander verdreht */
+.l-moire{background:
+  repeating-linear-gradient(calc(var(--light)*1deg),
+    rgba(255,255,255,.5) 0px,transparent 1.4px,transparent 2.8px,rgba(255,255,255,.5) 4.2px),
+  repeating-linear-gradient(calc(var(--light)*1deg + 7deg + var(--mx)*.12deg),
+    rgba(120,220,255,.55) 0px,transparent 1.4px,transparent 2.8px,rgba(255,150,220,.55) 4.2px);
+  background-blend-mode:difference;
+  mix-blend-mode:color-dodge;opacity:0;filter:blur(.5px) saturate(1.6) contrast(1.4)}
+
+/* ===== Modi ===== */
+[data-fx="prisma"]   .l-foil{opacity:calc(.4*var(--holo))}
+[data-fx="prisma"]   .l-grating{opacity:calc(.18*var(--holo))}
+[data-fx="prisma"]   .l-spark{opacity:calc(.5*var(--spark))}
+
+[data-fx="chrom"]    .l-chrome{opacity:calc(.4*var(--holo))}
+[data-fx="chrom"]    .l-grating{opacity:calc(.05*var(--holo))}
+[data-fx="chrom"]    .l-spark{opacity:calc(.34*var(--spark))}
+
+[data-fx="nord"]     .l-aurora{opacity:calc(.54*var(--holo))}
+[data-fx="nord"]     .l-spark{opacity:calc(.44*var(--spark))}
+[data-fx="nord"]     .l-grating{opacity:calc(.07*var(--holo))}
+
+[data-fx="kristall"] .l-facet{opacity:calc(.48*var(--holo))}
+[data-fx="kristall"] .l-spark{opacity:calc(.9*var(--spark))}
+[data-fx="kristall"] .l-foil{opacity:calc(.16*var(--holo))}
+
+[data-fx="plasma"]   .l-plasma{opacity:calc(.5*var(--holo))}
+[data-fx="plasma"]   .l-spark{opacity:calc(.55*var(--spark))}
+
+[data-fx="aurum"]    .l-gold{opacity:calc(.66*var(--holo))}
+[data-fx="aurum"]    .l-spark{opacity:calc(.58*var(--spark))}
+
+[data-fx="oel"]      .l-oil{opacity:calc(.56*var(--holo))}
+[data-fx="oel"]      .l-grating{opacity:calc(.13*var(--holo))}
+[data-fx="oel"]      .l-spark{opacity:calc(.4*var(--spark))}
+
+[data-fx="onyx"]     .l-onyx{opacity:calc(.62*var(--holo))}
+[data-fx="onyx"]     .l-grating{opacity:calc(.2*var(--holo))}
+[data-fx="onyx"]     .l-spark{opacity:calc(.7*var(--spark))}
+[data-fx="onyx"]     .l-sheen{opacity:calc(.16*var(--holo))}
+
+[data-fx="moire"]    .l-moire{opacity:calc(.4*var(--holo))}
+[data-fx="moire"]    .l-foil{opacity:calc(.2*var(--holo))}
+[data-fx="moire"]    .l-spark{opacity:calc(.45*var(--spark))}
+
+/* ===== Sicherheitselemente ===== */
+
+/* Folienfenster über dem Wasserzeichen (SVG-Mitte 196/104 von 400×200) */
+.l-patch{position:absolute;left:49%;top:52%;width:13.5%;aspect-ratio:1;
+  transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  background:
+    radial-gradient(circle at calc(var(--mx)*1%) calc(var(--my)*1%),
+      rgba(255,255,255,.95),rgba(255,255,255,0) 52%),
+    conic-gradient(from calc(var(--mx)*9deg),
+      #ff2fd0,#ffd23f 16%,#3fffb0 33%,#38b6ff 52%,#a44dff 72%,#ff2fd0),
+    repeating-conic-gradient(from 0deg,rgba(255,255,255,.5) 0deg 2deg,transparent 2deg 7deg);
+  background-blend-mode:screen,normal,overlay;
+  mix-blend-mode:color-dodge;opacity:calc(.9*var(--holo));
+  filter:saturate(1.8) brightness(.7) blur(.3px)}
+.l-patch::after{content:'';position:absolute;inset:-11%;border-radius:50%;
+  background:conic-gradient(from calc(var(--mx)*-4deg),
+    #fff,#7d8798 22%,#eef3fb 40%,#4b5464 58%,#dbe3f0 74%,#6d7684 90%,#fff);
+  -webkit-mask:radial-gradient(circle,transparent 63%,#000 65%,#000 79%,transparent 81%);
+  mask:radial-gradient(circle,transparent 63%,#000 65%,#000 79%,transparent 81%);
+  mix-blend-mode:screen;opacity:.85}
+
+/* Sicherheitsfaden (SVG x 318–333 von 400) */
+.l-thread{position:absolute;top:0;bottom:0;left:79.5%;width:3.75%;pointer-events:none;
+  background:
+    linear-gradient(180deg,transparent,rgba(255,255,255,.92) calc(var(--my)*1% - 7%),
+      rgba(255,255,255,.2) calc(var(--my)*1%),transparent calc(var(--my)*1% + 13%)),
+    repeating-linear-gradient(calc(var(--light)*1deg - 4deg),
+      #ff1fa8 0px,#ffd400 1.6px,#00ffc0 3.2px,#0088ff 4.8px,#a020ff 6.4px,#ff1fa8 8px);
+  background-size:100% 100%,260% 260%;
+  background-position:0 0,calc(var(--mx)*-2%) calc(var(--my)*-2%);
+  mix-blend-mode:hard-light;opacity:calc(.66*var(--holo));filter:saturate(1.5) blur(.5px)}
+[data-kind="coin"] .l-thread{display:none}
+/* Auf Münzen liegt die Folie über der ganzen Fläche — aber deutlich
+   zurückgenommen, sonst verschwindet das Metallrelief darunter. */
+[data-kind="coin"] .l-patch{left:50%;top:50%;width:100%;
+  mix-blend-mode:overlay;filter:saturate(1.4) brightness(.85) blur(.5px);
+  opacity:calc(.24*var(--holo))}
+[data-kind="coin"] .l-patch::after{display:none}
+/* Metall reagiert schwächer auf Folie als Papier */
+[data-kind="coin"] .l-sheen{opacity:calc(.2*var(--holo))}
+[data-kind="coin"] .l-foil{opacity:calc(.17*var(--holo))}
+[data-kind="coin"] .l-grating{opacity:calc(.09*var(--holo))}
+[data-kind="coin"] .l-chrome{opacity:calc(.26*var(--holo))}
+[data-kind="coin"] .l-aurora{opacity:calc(.24*var(--holo))}
+[data-kind="coin"] .l-facet{opacity:calc(.26*var(--holo))}
+[data-kind="coin"] .l-plasma{opacity:calc(.22*var(--holo))}
+[data-kind="coin"] .l-gold{opacity:calc(.3*var(--holo))}
+[data-kind="coin"] .l-oil{opacity:calc(.26*var(--holo))}
+[data-kind="coin"] .l-onyx{opacity:calc(.3*var(--holo))}
+[data-kind="coin"] .l-moire{opacity:calc(.2*var(--holo))}
+[data-kind="coin"] .l-spark{opacity:calc(.34*var(--spark))}
+[data-kind="coin"] .l-glare{opacity:calc(.34 + var(--lift)*.24)}
+
+/* ===== Oberfläche ===== */
+.l-spec{background:linear-gradient(calc(var(--light)*1deg),
+  transparent calc(var(--mx)*1% - 16%),rgba(255,255,255,.45) calc(var(--mx)*1% - 3%),
+  rgba(255,255,255,.8) calc(var(--mx)*1%),rgba(255,255,255,.45) calc(var(--mx)*1% + 3%),
+  transparent calc(var(--mx)*1% + 16%));
+  mix-blend-mode:screen;opacity:calc(.28*var(--lift) + .09);filter:blur(2px)}
+.l-glare{background:radial-gradient(circle 34% at calc(var(--mx)*1%) calc(var(--my)*1%),
+  rgba(255,255,255,.85),rgba(255,255,255,.14) 42%,transparent 66%);
+  mix-blend-mode:soft-light;opacity:calc(.5 + var(--lift)*.32)}
+.l-grain{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.5'/%3E%3C/svg%3E");
+  background-size:20%;mix-blend-mode:overlay;opacity:.14}
+.l-rim{background:linear-gradient(calc(var(--light)*1deg - 90deg),
+  rgba(255,255,255,.5),transparent 11%);mix-blend-mode:screen;
+  opacity:calc(.3 + var(--lift)*.38)}
+.l-edge{box-shadow:inset 0 0 0 1px rgba(255,255,255,.26),
+  inset 0 1px 1px rgba(255,255,255,.6),inset 0 -1px 1px rgba(0,0,0,.3),
+  inset 0 0 40px rgba(0,0,0,.14)}
+
+/* ============================================================
+   Die lauten Sachen
+   ============================================================ */
+
+/* Partikelfeld — schwebende Glimmer, reagiert auf die Neigung */
+#motes{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.9}
+
+/* Anamorpher Lens-Flare am Glanzpunkt */
+.flare{position:absolute;inset:-60%;z-index:6;pointer-events:none;
+  opacity:calc(var(--lift)*.9*var(--holo));transition:opacity .3s}
+.flare i{position:absolute;left:calc(var(--mx)*1%);top:calc(var(--my)*1%);
+  transform:translate(-50%,-50%);border-radius:50%;display:block}
+/* der lange horizontale Streifen */
+.flare i:nth-child(1){width:150%;height:2.5%;border-radius:50%;
+  background:linear-gradient(90deg,transparent,#4ea8ff 22%,#eaf4ff 50%,#4ea8ff 78%,transparent);
+  filter:blur(6px);mix-blend-mode:screen;opacity:.85}
+/* Kern */
+.flare i:nth-child(2){width:9%;aspect-ratio:1;
+  background:radial-gradient(circle,#fff,rgba(255,255,255,.5) 30%,transparent 70%);
+  filter:blur(3px);mix-blend-mode:screen}
+/* Regenbogen-Geisterbilder auf der Gegenachse */
+.flare i:nth-child(3),.flare i:nth-child(4),.flare i:nth-child(5){
+  mix-blend-mode:screen;filter:blur(5px)}
+.flare i:nth-child(3){width:7%;aspect-ratio:1;opacity:.5;
+  background:radial-gradient(circle,transparent 42%,#ff4fd8 62%,transparent 74%);
+  left:calc(100% - var(--mx)*1%);top:calc(100% - var(--my)*1%)}
+.flare i:nth-child(4){width:12%;aspect-ratio:1;opacity:.34;
+  background:radial-gradient(circle,transparent 46%,#3fffc4 64%,transparent 76%);
+  left:calc(84% - var(--mx)*.68%);top:calc(84% - var(--my)*.68%)}
+.flare i:nth-child(5){width:4.5%;aspect-ratio:1;opacity:.6;
+  background:radial-gradient(circle,#ffd23f,transparent 66%);
+  left:calc(120% - var(--mx)*1.4%);top:calc(120% - var(--my)*1.4%)}
+
+/* Prisma-Burst beim Umdrehen */
+.burst{position:absolute;inset:0;z-index:7;pointer-events:none;opacity:0;
+  border-radius:inherit}
+.burst.go{animation:burst .9s cubic-bezier(.2,.7,.3,1)}
+@keyframes burst{
+  0%  {opacity:1;transform:scale(.6);
+       box-shadow:0 0 0 0 rgba(255,255,255,.9),0 0 40px 10px var(--accent)}
+  55% {opacity:.85}
+  100%{opacity:0;transform:scale(2.1);
+       box-shadow:0 0 0 26px rgba(255,255,255,0),0 0 120px 40px transparent}
+}
+.burst::after{content:'';position:absolute;inset:0;border-radius:inherit;
+  background:conic-gradient(from 0deg,#ff2fd0,#ffd23f,#3fffb0,#38b6ff,#a44dff,#ff2fd0);
+  mix-blend-mode:color-dodge;opacity:0;filter:blur(14px)}
+.burst.go::after{animation:burstRing .9s ease-out}
+@keyframes burstRing{0%{opacity:.85;transform:scale(.7) rotate(0)}
+  100%{opacity:0;transform:scale(1.9) rotate(140deg)}}
+
+/* ---------- UV-Modus ---------- */
+.uvOnly{opacity:0;transition:opacity .5s ease}
+body.uv .uvOnly{opacity:1}
+.uvGlow{filter:drop-shadow(0 0 2px currentColor)}
+.uvTxt{font-size:9px;letter-spacing:2.4px;font-weight:700;fill:#7cff6b}
+.uvBig{font-size:30px;font-weight:700;fill:#5cf0ff;opacity:.9}
+.uvCoin{font-size:40px;font-weight:700;fill:#7cff6b}
+
+/* unter Schwarzlicht: Grundfarbe kippt, Folien verstummen, Leuchtstoff bleibt */
+body.uv{--ground:#050211}
+body.uv .art{filter:saturate(.22) brightness(.34) contrast(1.25)}
+body.uv .l-sheen,body.uv .l-foil,body.uv .l-grating,body.uv .l-chrome,
+body.uv .l-aurora,body.uv .l-facet,body.uv .l-plasma,body.uv .l-gold,
+body.uv .l-oil,body.uv .l-onyx,body.uv .l-moire,body.uv .l-glare,
+body.uv .l-rim,body.uv .l-spec{opacity:.05!important}
+body.uv .l-thread{opacity:calc(.25*var(--holo))}
+body.uv .l-patch{opacity:calc(.3*var(--holo))}
+body.uv .l-spark{opacity:calc(.3*var(--spark))}
+body.uv .sky{opacity:.75;filter:blur(110px) saturate(1.8) hue-rotate(40deg)}
+body.uv .vig{background:radial-gradient(ellipse 70% 56% at 50% 44%,
+  rgba(70,20,190,.16),rgba(6,2,20,.86) 70%,#040110 100%)}
+body.uv .face{box-shadow:0 0 0 1px rgba(140,110,255,.28),
+  0 0 60px -10px rgba(120,60,255,.5),0 26px 60px -18px rgba(0,0,0,.95)}
+/* das violette Suchlicht folgt dem Zeiger */
+.uvbeam{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;
+  border-radius:inherit;transition:opacity .5s;mix-blend-mode:screen;
+  background:radial-gradient(circle 40% at calc(var(--mx)*1%) calc(var(--my)*1%),
+    rgba(150,90,255,.5),rgba(90,40,220,.16) 45%,transparent 70%)}
+body.uv .uvbeam{opacity:1}
+
+/* ---------- Spiegelung ---------- */
+.mirror{position:absolute;left:0;right:0;top:100%;height:100%;transform:scaleY(-1);
+  transform-origin:top;opacity:.15;filter:blur(3px);pointer-events:none;overflow:hidden;
+  -webkit-mask-image:linear-gradient(to top,transparent 8%,rgba(0,0,0,.8) 58%);
+  mask-image:linear-gradient(to top,transparent 8%,rgba(0,0,0,.8) 58%)}
+.mirror svg{width:100%;height:100%;display:block}
+
+/* ---------- Auswahl ---------- */
+.rail{width:min(96vw,1160px);margin:0 auto;display:flex;gap:8px;overflow-x:auto;
+  padding:6px 4px 12px;scrollbar-width:thin}
+.chip{flex:1 0 auto;min-width:112px;cursor:pointer;text-align:left;padding:10px 12px;
+  border-radius:11px;border:1px solid var(--hair);background:var(--glass);color:var(--dim);
+  font:inherit;position:relative;overflow:hidden;
+  transition:border-color .2s,background .2s,color .2s,transform .12s}
+.chip:hover{background:rgba(160,180,215,.09);color:var(--ink)}
+.chip:active{transform:translateY(1px)}
+.chip .cv{display:block;font-family:var(--f-disp);font-weight:700;font-size:18px;
+  color:var(--ink);line-height:1.1}
+.chip .cn{display:block;font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;margin-top:4px}
+.chip::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:var(--c);opacity:.35;transition:opacity .2s}
+.chip[aria-current="true"]{color:var(--ink);border-color:rgba(255,255,255,.28);
+  background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.03))}
+.chip[aria-current="true"]::before{opacity:1;box-shadow:0 0 14px var(--c)}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- Regler ---------- */
+.hud{width:min(96vw,1160px);margin:0 auto clamp(16px,3vh,36px);padding:14px 18px;
+  border:1px solid var(--hair);border-radius:14px;background:var(--glass);
+  backdrop-filter:blur(14px);display:grid;gap:14px;
+  grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:center}
+.ctl{display:flex;flex-direction:column;gap:6px}
+.ctl label{font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);
+  display:flex;justify-content:space-between;align-items:baseline}
+.ctl label span{color:var(--ink);letter-spacing:0;font-size:12px;
+  font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:3px;
+  border-radius:3px;background:rgba(190,205,230,.18);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;
+  border-radius:50%;background:linear-gradient(150deg,#fff,#9aa6ba 55%,#5a6272);
+  border:2px solid #0a0c11;cursor:pointer;
+  box-shadow:0 0 0 1px rgba(255,255,255,.3),0 2px 8px rgba(0,0,0,.7)}
+input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;
+  border:2px solid #0a0c11;background:linear-gradient(150deg,#fff,#9aa6ba 55%,#5a6272);cursor:pointer}
+input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button.b{flex:1 1 auto;font:inherit;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  padding:10px 12px;border-radius:9px;cursor:pointer;color:var(--ink);border:1px solid var(--hair);
+  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.02));
+  transition:background .18s,border-color .18s,transform .12s;white-space:nowrap}
+button.b:hover{border-color:rgba(255,255,255,.28);
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05))}
+button.b:active{transform:translateY(1px)}
+button.b[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 16px -4px var(--accent)}
+button.b:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+footer{padding:0 20px clamp(18px,3.5vh,38px);color:#585e73;font-size:11px;text-align:center;
+  letter-spacing:.04em;max-width:700px;margin:0 auto;line-height:1.7}
+footer b{color:#7a8296;font-weight:600}
+footer a{color:#8d97ad}
+
+/* ---------- Schrift in der Vektorgrafik ---------- */
+.note-svg text,.coin-svg text{font-family:var(--f-disp)}
+.bank{font-size:9.2px;font-weight:700;letter-spacing:1.15px;fill:currentColor}
+.note-svg{color:#1a1a22}
+.sub{font-size:4.4px;letter-spacing:1.7px;opacity:.72}
+.sub2{font-size:4.4px;letter-spacing:1.4px;opacity:.66}
+.big{font-size:46px;font-weight:700;letter-spacing:-1px}
+.bigOut{font-size:46px;font-weight:700;letter-spacing:-1px;fill:none;
+  stroke:#fff;stroke-width:.5;opacity:.5}
+.bigB{font-size:40px;font-weight:700;letter-spacing:-.5px}
+.unit{font-size:5.4px;letter-spacing:2.6px;opacity:.8}
+.words{font-size:15px;font-weight:700;letter-spacing:1.4px}
+.dn{font-weight:700;opacity:.9}
+.ser{font-family:var(--f-mono);font-size:6.6px;letter-spacing:.6px;opacity:.85}
+.ser2{font-family:var(--f-mono);font-size:5.4px;letter-spacing:1.4px;opacity:.7}
+.sigCap{font-size:4px;letter-spacing:1.5px;opacity:.6}
+.micro{font-size:1.75px;letter-spacing:.12px;opacity:.5}
+.wm{font-size:26px;font-weight:700;opacity:.5}
+.crestTxt{font-size:5.2px;letter-spacing:2.6px;font-weight:600}
+.spec{font-size:4.6px;letter-spacing:2.2px;opacity:.55}
+.coinV{font-size:40px;font-weight:700}
+.coinVh{font-size:40px;font-weight:700;transform:translate(-.7px,-.9px);opacity:.55}
+.coinU{font-size:9px;letter-spacing:2.4px;font-weight:600;opacity:.9}
+.coinLeg{font-size:8.4px;letter-spacing:1.5px;font-weight:600;opacity:.85}
+.coinWm{font-size:44px;font-weight:700;opacity:.35;text-anchor:middle}
+
+@media (max-width:680px){
+  :root{--w:min(94vw,560px)}
+  .hud{padding:13px}.chip{min-width:100px}
+}
+@media (prefers-reduced-motion:reduce){
+  .sky i,.l-plasma{animation:none}
+  .lay,.wrap,.art{transition:none}
+}
+</style>
+</head>
+<body>
+
+<div class="sky"><i></i><i></i><i></i></div>
+<div class="vig"></div>
+
+<header>
+  <div class="crest">Nationalbank von Maldera · Emissionsreihe I32D</div>
+  <h1>Holo-Kabinett</h1>
+  <p class="tag">Maus über das Stück · Klick oder <kbd>Leertaste</kbd> dreht es · <kbd>←</kbd> <kbd>→</kbd> wechselt</p>
+</header>
+
+<div class="tabs" role="tablist" aria-label="Art des Zahlungsmittels">
+  <button role="tab" id="tab-note" aria-selected="true"  aria-controls="stage">Scheine</button>
+  <button role="tab" id="tab-coin" aria-selected="false" aria-controls="stage">Münzen</button>
+</div>
+
+<main class="stage" id="stage">
+  <div class="wrap" id="wrap" data-kind="note" data-fx="prisma">
+    <div class="face front">
+      <div class="art" id="artFront"></div>
+      <div class="lay l-sheen"></div>
+      <div class="lay l-foil"></div>
+      <div class="lay l-grating"></div>
+      <div class="lay l-chrome"></div>
+      <div class="lay l-aurora"></div>
+      <div class="lay l-facet"></div>
+      <div class="lay l-plasma"></div>
+      <div class="lay l-gold"></div>
+      <div class="lay l-oil"></div>
+      <div class="lay l-onyx"></div>
+      <div class="lay l-moire"></div>
+      <div class="lay l-spark"></div>
+      <div class="l-thread"></div>
+      <div class="l-patch"></div>
+      <div class="lay l-spec"></div>
+      <div class="lay l-glare"></div>
+      <div class="lay l-grain"></div>
+      <div class="lay l-rim"></div>
+      <div class="lay l-edge"></div>
+      <div class="uvbeam"></div>
+      <div class="flare"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="face back">
+      <div class="art" id="artBack"></div>
+      <div class="lay l-sheen"></div>
+      <div class="lay l-spark" style="opacity:calc(.4*var(--spark))"></div>
+      <div class="lay l-glare"></div>
+      <div class="lay l-grain"></div>
+      <div class="lay l-rim"></div>
+      <div class="lay l-edge"></div>
+    </div>
+
+    <div class="burst" id="burst" aria-hidden="true"></div>
+    <div class="mirror" id="mirror" aria-hidden="true"></div>
+  </div>
+</main>
+<canvas id="motes" aria-hidden="true"></canvas>
+
+<nav class="rail" id="rail" aria-label="Stück wählen"></nav>
+
+<section class="hud">
+  <div class="ctl">
+    <label for="r-holo">Folienstärke <span id="v-holo">100 %</span></label>
+    <input id="r-holo" type="range" min="0" max="200" value="100">
+  </div>
+  <div class="ctl">
+    <label for="r-spark">Glitzer <span id="v-spark">100 %</span></label>
+    <input id="r-spark" type="range" min="0" max="200" value="100">
+  </div>
+  <div class="ctl">
+    <label for="r-light">Lichtwinkel <span id="v-light">100°</span></label>
+    <input id="r-light" type="range" min="0" max="360" value="100">
+  </div>
+  <div class="ctl">
+    <label for="r-tilt">Neigung <span id="v-tilt">20°</span></label>
+    <input id="r-tilt" type="range" min="0" max="40" value="20">
+  </div>
+  <div class="ctl">
+    <label>Ansicht</label>
+    <div class="btns">
+      <button class="b" id="b-flip">Umdrehen</button>
+      <button class="b" id="b-auto" aria-pressed="false">Auto</button>
+      <button class="b" id="b-uv" aria-pressed="false">UV-Licht</button>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <b>Maldera gibt es nicht.</b> Erfundene Währung, alle Stücke sind Muster ohne Zahlungsmittel­eigenschaft.
+  Scheine und Münzen werden als Vektorgrafik gerechnet — Guillochen, Mikroschrift, Rosetten und
+  Riffelrand entstehen im Browser und bleiben auf jeder Auflösung scharf. Die neun Folienarten
+  sind reines CSS.
+</footer>
+
+<script src="art.js"></script>
+<script>
+(() => {
+  'use strict';
+  const root  = document.documentElement;
+  const stage = document.getElementById('stage');
+  const wrap  = document.getElementById('wrap');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- Metalle ---------- */
+  const KUPFER  = { hi:'#f6b98a', mid:'#c2703c', lo:'#8a4a22', line:'#5c2f13' };
+  const MESSING = { hi:'#fbe6a6', mid:'#d9b45c', lo:'#9c7c2c', line:'#6b5318' };
+  const SILBER  = { hi:'#ffffff', mid:'#cfd8e4', lo:'#8c96a6', line:'#4e5663' };
+  const STAHL   = { hi:'#f4f8fd', mid:'#b8c2d0', lo:'#737d8c', line:'#414852' };
+
+  /* ---------- Die Emissionsreihe ---------- */
+  const NOTES = [
+    { v:5,    words:'FÜNF',         fx:'prisma',   name:'Prisma',    ink:'#8e0f5c', paper:'#f6eef4', tint:'#d98cbe', a:'#ff4fd8', b:'#ff8ae0' },
+    { v:10,   words:'ZEHN',         fx:'nord',     name:'Nordlicht', ink:'#0a5c4c', paper:'#ecf6f1', tint:'#79c9b2', a:'#3fffc4', b:'#4f9bff' },
+    { v:20,   words:'ZWANZIG',      fx:'chrom',    name:'Chrom',     ink:'#2c3644', paper:'#eef1f6', tint:'#98a6ba', a:'#b9c6d8', b:'#6d7c92' },
+    { v:50,   words:'FÜNFZIG',      fx:'kristall', name:'Kristall',  ink:'#123f74', paper:'#eaf1fa', tint:'#7fa8d6', a:'#8ad7ff', b:'#c9a4ff' },
+    { v:100,  words:'HUNDERT',      fx:'plasma',   name:'Plasma',    ink:'#40167a', paper:'#f1ecfa', tint:'#a288d8', a:'#a44dff', b:'#ff2f9c' },
+    { v:200,  words:'ZWEIHUNDERT',  fx:'oel',      name:'Ölfilm',    ink:'#6e2f0e', paper:'#fbf2e9', tint:'#d9a074', a:'#ff8a3f', b:'#8a5cff' },
+    { v:500,  words:'FÜNFHUNDERT',  fx:'aurum',    name:'Aurum',     ink:'#5e3f07', paper:'#fbf5e3', tint:'#d4b463', a:'#ffc44d', b:'#ff7a2f' },
+    { v:1000, words:'TAUSEND',      fx:'onyx',     name:'Onyx',      ink:'#15161c', paper:'#e7e8ec', tint:'#8f94a3', a:'#8f9bb3', b:'#5e4bd8' },
+  ];
+  NOTES.forEach((n, i) => {
+    n.year = 2026;
+    n.serial = 'I32D' + String(22421 + i * 1117) + ' NV' + String.fromCharCode(78 + i) + 'Q';
+  });
+
+  const COINS = [
+    { id:1, v:1,  unit:'CENT', name:'KUPFER',   metal:KUPFER,  fx:'moire',    a:'#ff9a5c', b:'#ffd08a' },
+    { id:2, v:5,  unit:'CENT', name:'KUPFER',   metal:KUPFER,  fx:'oel',      a:'#ff7a3f', b:'#ffb066' },
+    { id:3, v:10, unit:'CENT', name:'MESSING',  metal:MESSING, fx:'aurum',    a:'#ffc44d', b:'#ffe89a' },
+    { id:4, v:50, unit:'CENT', name:'MESSING',  metal:MESSING, fx:'prisma',   a:'#ffd76a', b:'#9affd0' },
+    { id:5, v:1,  unit:'NM',   name:'SILBER',   metal:SILBER,  fx:'chrom',    a:'#cfd8e4', b:'#8c96a6' },
+    { id:6, v:2,  unit:'NM',   name:'BIMETALL', metal:MESSING, core:SILBER, bimetal:true, fx:'kristall', a:'#e9dfa8', b:'#9ec9ff' },
+  ];
+  COINS.forEach(c => c.year = 2026);
+
+  /* ---------- Zustand ---------- */
+  let kind = 'note', idx = 0;
+  let maxTilt = 20, flipped = false, auto = false, lastMove = -1e9;
+  const list = () => (kind === 'note' ? NOTES : COINS);
+
+  const artFront = document.getElementById('artFront');
+  const artBack  = document.getElementById('artBack');
+  const mirror   = document.getElementById('mirror');
+  const rail     = document.getElementById('rail');
+
+  function render() {
+    const o = list()[idx];
+    if (kind === 'note') {
+      artFront.innerHTML = buildNote(o);
+      artBack.innerHTML  = buildNoteBack(o);
+      mirror.innerHTML   = buildNote(o);
+      root.style.setProperty('--ratio', '2');
+      root.style.setProperty('--w', 'min(84vw,1000px)');
+    } else {
+      artFront.innerHTML = buildCoin(o);
+      artBack.innerHTML  = buildCoinBack(o);
+      mirror.innerHTML   = buildCoin(o);
+      root.style.setProperty('--ratio', '1');
+      root.style.setProperty('--w', 'min(52vw,460px)');
+    }
+    wrap.dataset.kind = kind;
+    wrap.dataset.fx   = o.fx;
+    root.style.setProperty('--accent',  o.a);
+    root.style.setProperty('--accent2', o.b);
+  }
+
+  function buildRail() {
+    rail.innerHTML = '';
+    list().forEach((o, i) => {
+      const b = document.createElement('button');
+      b.className = 'chip'; b.type = 'button';
+      b.style.setProperty('--c', o.a);
+      const unit = kind === 'note' ? 'NM' : o.unit;
+      const name = kind === 'note' ? o.name : o.name + ' · ' + fxLabel(o.fx);
+      b.innerHTML = `<span class="cv">${o.v} ${unit}</span><span class="cn">${name}</span>`;
+      b.addEventListener('click', () => select(i));
+      rail.appendChild(b);
+    });
+    mark();
+  }
+  const FX = { prisma:'Prisma', chrom:'Chrom', nord:'Nordlicht', kristall:'Kristall',
+               plasma:'Plasma', aurum:'Aurum', oel:'Ölfilm', onyx:'Onyx', moire:'Moiré' };
+  const fxLabel = f => FX[f] || f;
+
+  function mark() {
+    [...rail.children].forEach((c, k) => c.setAttribute('aria-current', String(k === idx)));
+  }
+  function select(i) { idx = (i + list().length) % list().length; render(); mark(); }
+
+  function setKind(k) {
+    if (k === kind) return;
+    kind = k; idx = 0;
+    document.getElementById('tab-note').setAttribute('aria-selected', String(k === 'note'));
+    document.getElementById('tab-coin').setAttribute('aria-selected', String(k === 'coin'));
+    buildRail(); render();
+  }
+  document.getElementById('tab-note').addEventListener('click', () => setKind('note'));
+  document.getElementById('tab-coin').addEventListener('click', () => setKind('coin'));
+
+  /* ---------- Zeiger ---------- */
+  const S = { tx:0, ty:0, cx:0, cy:0, tl:0, cl:0, mx:50, my:50, cmx:50, cmy:50 };
+  function setPointer(px, py, lift) {
+    const r = wrap.getBoundingClientRect();
+    S.tx = Math.max(-1, Math.min(1, (px - (r.left + r.width  / 2)) / (r.width  / 2)));
+    S.ty = Math.max(-1, Math.min(1, (py - (r.top  + r.height / 2)) / (r.height / 2)));
+    S.mx = Math.max(0, Math.min(100, ((px - r.left) / r.width ) * 100));
+    S.my = Math.max(0, Math.min(100, ((py - r.top ) / r.height) * 100));
+    S.tl = lift; lastMove = performance.now();
+  }
+  stage.addEventListener('pointermove', e => setPointer(e.clientX, e.clientY, 1));
+  stage.addEventListener('pointerleave', () => { S.tx = S.ty = 0; S.tl = 0; S.mx = S.my = 50; });
+  stage.addEventListener('pointerdown', e => {
+    stage.setPointerCapture(e.pointerId); setPointer(e.clientX, e.clientY, 1);
+  });
+
+  let downAt = null;
+  wrap.addEventListener('pointerdown', e => downAt = { x:e.clientX, y:e.clientY, t:performance.now() });
+  wrap.addEventListener('pointerup', e => {
+    if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6
+        && performance.now() - downAt.t < 500) flip();
+    downAt = null;
+  });
+  const burstEl = document.getElementById('burst');
+  function flip() {
+    flipped = !flipped;
+    root.style.setProperty('--flip', (flipped ? 180 : 0) + 'deg');
+    if (reduce) return;
+    burstEl.classList.remove('go');
+    void burstEl.offsetWidth;            // Neustart der Animation erzwingen
+    burstEl.classList.add('go');
+  }
+
+  addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space' || e.key.toLowerCase() === 'f') { e.preventDefault(); flip(); }
+    else if (e.key === 'ArrowRight') select(idx + 1);
+    else if (e.key === 'ArrowLeft')  select(idx - 1);
+    else if (e.key.toLowerCase() === 'm') setKind(kind === 'note' ? 'coin' : 'note');
+    else if (e.key.toLowerCase() === 'u') toggleUv();
+  });
+
+  /* ---------- Regler ---------- */
+  const bind = (id, out, fmt, apply) => {
+    const el = document.getElementById(id), lbl = document.getElementById(out);
+    const run = () => { lbl.textContent = fmt(el.value); apply(+el.value); };
+    el.addEventListener('input', run); run();
+  };
+  bind('r-holo',  'v-holo',  v => v + ' %', v => root.style.setProperty('--holo',  v / 100));
+  bind('r-spark', 'v-spark', v => v + ' %', v => root.style.setProperty('--spark', v / 100));
+  bind('r-light', 'v-light', v => v + '°',  v => root.style.setProperty('--light', v));
+  bind('r-tilt',  'v-tilt',  v => v + '°',  v => { maxTilt = v; });
+
+  document.getElementById('b-flip').addEventListener('click', flip);
+  const bAuto = document.getElementById('b-auto');
+  bAuto.addEventListener('click', () => {
+    auto = !auto; bAuto.setAttribute('aria-pressed', String(auto));
+  });
+  const bUv = document.getElementById('b-uv');
+  let uv = false;
+  function toggleUv() {
+    uv = !uv;
+    document.body.classList.toggle('uv', uv);
+    bUv.setAttribute('aria-pressed', String(uv));
+  }
+  bUv.addEventListener('click', toggleUv);
+
+  /* ---------- Schleife ---------- */
+  const D = 0.12;
+  (function frame(now) {
+    const idle = now - lastMove > 2200;
+    if ((auto || idle) && !reduce) {
+      const t = now / 1000;
+      S.tx = Math.sin(t * 0.62) * (auto ? 0.95 : 0.34);
+      S.ty = Math.cos(t * 0.47) * (auto ? 0.60 : 0.22);
+      S.mx = 50 + S.tx * (auto ? 46 : 20);
+      S.my = 50 + S.ty * (auto ? 46 : 20);
+      S.tl = auto ? 0.75 : 0.25;
+    }
+    S.cx += (S.tx - S.cx) * D;  S.cy += (S.ty - S.cy) * D;  S.cl += (S.tl - S.cl) * D;
+    S.cmx += (S.mx - S.cmx) * D; S.cmy += (S.my - S.cmy) * D;
+    root.style.setProperty('--ry', ( S.cx * maxTilt).toFixed(2) + 'deg');
+    root.style.setProperty('--rx', (-S.cy * maxTilt * 0.78).toFixed(2) + 'deg');
+    root.style.setProperty('--mx', S.cmx.toFixed(2));
+    root.style.setProperty('--my', S.cmy.toFixed(2));
+    root.style.setProperty('--lift', S.cl.toFixed(3));
+    requestAnimationFrame(frame);
+  })(performance.now());
+
+  /* ============================================================
+     Partikelfeld — Glimmer, die im Raum um das Stück schweben.
+     Sie parallaxen gegen die Neigung und blitzen auf, wenn das
+     Licht (der Zeiger) an ihnen vorbeistreicht.
+     ============================================================ */
+  (function motes() {
+    const cv = document.getElementById('motes');
+    const ctx = cv.getContext('2d', { alpha: true });
+    let W = 0, H = 0, dpr = 1;
+
+    // Glühpunkt einmal vorrendern — spart pro Bild hunderte Gradienten
+    const sprite = document.createElement('canvas');
+    const SS = 64;
+    sprite.width = sprite.height = SS;
+    const sc = sprite.getContext('2d');
+    const g = sc.createRadialGradient(SS / 2, SS / 2, 0, SS / 2, SS / 2, SS / 2);
+    g.addColorStop(0,   'rgba(255,255,255,1)');
+    g.addColorStop(.22, 'rgba(255,255,255,.55)');
+    g.addColorStop(.5,  'rgba(255,255,255,.12)');
+    g.addColorStop(1,   'rgba(255,255,255,0)');
+    sc.fillStyle = g;
+    sc.fillRect(0, 0, SS, SS);
+
+    const N = 240;
+    const P = [];
+    const rnd = () => Math.random();
+    for (let i = 0; i < N; i++) {
+      P.push({
+        x: rnd(), y: rnd(),
+        z: 0.15 + rnd() * 0.85,          // Tiefe: klein = weit weg
+        r: 0.6 + rnd() * 2.6,
+        sp: 0.006 + rnd() * 0.022,       // Sinkgeschwindigkeit
+        ph: rnd() * Math.PI * 2,
+        tw: 0.7 + rnd() * 2.2,           // Funkelfrequenz
+        hu: rnd()
+      });
+    }
+
+    function size() {
+      dpr = Math.min(devicePixelRatio || 1, 2);
+      W = innerWidth; H = innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    size();
+    addEventListener('resize', () => { size(); if (reduce) draw(performance.now()); },
+      { passive: true });
+
+    function hexToRgb(h) {
+      const v = h.replace('#', '');
+      return [0, 2, 4].map(i => parseInt(v.substr(i, 2), 16));
+    }
+
+    function draw(now) {
+      ctx.clearRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+
+      const t = now / 1000;
+      const a1 = hexToRgb(getComputedStyle(root).getPropertyValue('--accent').trim()  || '#ff4fd8');
+      const a2 = hexToRgb(getComputedStyle(root).getPropertyValue('--accent2').trim() || '#4aa8ff');
+      const isUv = document.body.classList.contains('uv');
+      const lx = (S.cmx / 100) * W, ly = (S.cmy / 100) * H;
+      const holo = parseFloat(getComputedStyle(root).getPropertyValue('--holo')) || 1;
+
+      for (const p of P) {
+        // langsam nach unten treiben und oben wieder einsetzen
+        p.y += p.sp * 0.004;
+        if (p.y > 1.1) { p.y = -0.1; p.x = Math.random(); }
+
+        // Parallaxe: nahe Partikel wandern stärker gegen die Neigung
+        const px = (p.x * W) - S.cx * 90 * p.z;
+        const py = (p.y * H) - S.cy * 60 * p.z;
+
+        // Funkeln plus Aufblitzen in Lichtnähe
+        const tw = 0.45 + 0.55 * Math.sin(t * p.tw + p.ph);
+        const d  = Math.hypot(px - lx, py - ly) / Math.max(W, H);
+        const hot = Math.max(0, 1 - d * 2.2);
+        const alpha = Math.min(1, (0.1 + tw * 0.4 + hot * hot * 0.9) * p.z * holo);
+        if (alpha < 0.012) continue;
+
+        const mix = p.hu;
+        let r, gg, b;
+        if (isUv) { r = 120 + mix * 60; gg = 60 + mix * 180; b = 255; }
+        else {
+          r = a1[0] * mix + a2[0] * (1 - mix);
+          gg = a1[1] * mix + a2[1] * (1 - mix);
+          b = a1[2] * mix + a2[2] * (1 - mix);
+        }
+        // im Kern zum Weiß hin, damit es wie ein Glanzpunkt wirkt
+        const w = hot * 0.75;
+        r = r + (255 - r) * w; gg = gg + (255 - gg) * w; b = b + (255 - b) * w;
+
+        const rad = p.r * (1 + hot * 2.6) * (0.5 + p.z);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = `rgb(${r | 0},${gg | 0},${b | 0})`;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.drawImage(sprite, -rad * 3, -rad * 3, rad * 6, rad * 6);
+        // anamorpher Strich bei den hellsten
+        if (hot > 0.55) {
+          ctx.globalAlpha = alpha * 0.5;
+          ctx.drawImage(sprite, -rad * 14, -rad * 1.1, rad * 28, rad * 2.2);
+        }
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      // Bei reduzierter Bewegung bleibt das Feld stehen — sichtbar, aber ruhig.
+      if (!reduce) requestAnimationFrame(draw);
+    }
+    draw(performance.now());
+  })();
+
+  buildRail();
+  render();
+})();
+</script>
+</body>
+</html>
